@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "ArenaReserve",
+    "slug": "arena-reserve",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-notifications",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#1B5E20"
+        }
+      ]
+    ],
+    "android": {
+      "package": "com.uninassau.arenareserve",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundColor": "#1B5E20"
+      },
+      "permissions": [
+        "NOTIFICATIONS"
+      ]
+    },
+    "extra": {
+      "eas": {
+        "projectId": "99ff98be-edd8-41f7-940c-e04732660dae"
+      }
+    }
+  }
+}
