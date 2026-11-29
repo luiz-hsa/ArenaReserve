@@ -1,6 +1,6 @@
-import { Platform, AppState, Alert } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { buscarClimaAtual } from './apiWeather';
+import { isRunningInExpoGo } from 'expo';
+import { Platform } from 'react-native';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -11,78 +11,82 @@ Notifications.setNotificationHandler({
   }),
 });
 
-// Pede permissão e cria o canal assim que o app abre
 export async function inicializarNotificacoes() {
+  let canalId = null;
+
   try {
-    if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('reservas-arena', {
-        name: 'Reservas ArenaReserve',
+    if (Platform.OS === 'android' && !isRunningInExpoGo()) {
+      canalId = 'reservas-channel';
+      await Notifications.setNotificationChannelAsync(canalId, {
+        name: 'Reservas e Lembretes ArenaReserve',
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
         lightColor: '#1B5E20',
       });
     }
 
-    const { status: existente } = await Notifications.getPermissionsAsync();
-    if (existente !== 'granted') {
+    const { status: existingStatus } = await Notifications.getPermissionsAsync();
+    let finalStatus = existingStatus;
+
+    if (existingStatus !== 'granted') {
       const { status } = await Notifications.requestPermissionsAsync();
-      return status === 'granted';
+      finalStatus = status;
     }
-    return true;
+
+    const permitido = finalStatus === 'granted';
+    if (!permitido) {
+      console.warn('Permissão de notificações não concedida:', finalStatus);
+    }
+    return { permitido, canalId };
   } catch (error) {
-    console.log('Erro ao inicializar notificações:', error);
-    return false;
+    console.error('Erro ao inicializar notificações:', error);
+    return { permitido: false, canalId: null };
   }
 }
 
-// 1. NOTIFICAÇÃO LOCAL AO CONFIRMAR RESERVA
-export async function enviarNotificacaoReserva(quadra, data, horario) {
+export async function agendarNotificacoesReserva(reserva) {
   try {
-    const permitido = await inicializarNotificacoes();
-    if (!permitido) {
-      Alert.alert(
-        'Notificações desativadas',
-        'Vá em Configurações > Apps > ArenaReserve > Notificações e ative para receber os avisos.'
-      );
-      return;
-    }
+    const { permitido, canalId } = await inicializarNotificacoes();
+    if (!permitido) return false;
+
+    // 1. Notificação imediata de confirmação
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: '⚽ Reserva Confirmada - ArenaReserve',
+        body: `${reserva.quadra} • ${reserva.data} às ${reserva.horario} (R$ ${reserva.valorPorPessoa}/pessoa).`,
+        sound: true,
+      },
+      trigger: canalId ? { channelId: canalId } : null,
+    });
+
+    // 2. Agendamento de lembrete 1h antes do jogo (ou 10s se for horário próximo para demonstração)
+    const [dia, mes, ano] = reserva.data.split('/').map(Number);
+    const horaInicio = parseInt(reserva.horario.split(':')[0], 10);
+
+    const dataJogo = new Date(ano, mes - 1, dia, horaInicio, 0, 0);
+    const umHoraAntes = new Date(dataJogo.getTime() - 60 * 60 * 1000);
+    const agora = new Date();
+
+    const gatilhoSegundos =
+      umHoraAntes > agora
+        ? Math.floor((umHoraAntes.getTime() - agora.getTime()) / 1000)
+        : 10;
 
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: '⚽ Reserva Confirmada - ArenaReserve!',
-        body: `${quadra} agendada para ${data} (${horario}).`,
+        title: '⏰ Lembrete de Partida - ArenaReserve',
+        body: `Falta 1 hora para o seu jogo na ${reserva.quadra} (${reserva.horario})! Confira o rateio Pix.`,
         sound: true,
       },
-      trigger: null,
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        seconds: Math.max(gatilhoSegundos, 5),
+        ...(canalId ? { channelId: canalId } : {}),
+      },
     });
+    return true;
   } catch (error) {
-    Alert.alert('Erro na Notificação', error.message);
+    console.error('Erro ao agendar notificações da reserva:', error);
+    return false;
   }
-}
-
-// 2. MONITORAMENTO EM SEGUNDO PLANO (AppState)
-export function registrarTarefaSegundoPlano() {
-  inicializarNotificacoes();
-
-  const subscription = AppState.addEventListener('change', async (proximoEstado) => {
-    if (proximoEstado === 'background') {
-      try {
-        const clima = await buscarClimaAtual();
-        if (clima.chanceChuva >= 40) {
-          await Notifications.scheduleNotificationAsync({
-            content: {
-              title: '🌧️ Alerta de Chuva - ArenaReserve',
-              body: `Chance de chuva em ${clima.chanceChuva}% para quadras abertas.`,
-              sound: true,
-            },
-            trigger: null,
-          });
-        }
-      } catch (e) {
-        // Ignora erro silenciosamente
-      }
-    }
-  });
-
-  return () => subscription.remove();
 }

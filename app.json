@@ -16,17 +16,15 @@
           "resizeMode": "contain",
           "backgroundColor": "#1B5E20"
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "android": {
       "package": "com.uninassau.arenareserve",
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundColor": "#1B5E20"
-      },
-      "permissions": [
-        "NOTIFICATIONS"
-      ]
+      }
     },
     "extra": {
       "eas": {

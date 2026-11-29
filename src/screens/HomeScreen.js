@@ -89,7 +89,7 @@ export default function HomeScreen({ onSelecionarQuadra }) {
             {riscoChuvaAlto ? '🌧️ Atenção: Risco de Chuva' : '☀️ Tempo Firme para Jogo'}
           </Text>
           <Text style={styles.climaLocal}>
-            Olinda / Recife • Chance de chuva: {clima ? `${clima.chanceChuva}%` : '--'}
+            Olinda - PE • Chance de chuva: {clima ? `${clima.chanceChuva}%` : '--'}
           </Text>
         </View>
 
