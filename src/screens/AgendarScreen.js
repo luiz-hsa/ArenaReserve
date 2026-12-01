@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
   Text,
@@ -6,6 +6,7 @@ import {
   TextInput,
   TouchableOpacity,
   ScrollView,
+  Keyboard,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -47,6 +48,18 @@ export default function AgendarScreen({
   const [horario, setHorario] = useState(HORARIOS[0]);
   const [qtdJogadores, setQtdJogadores] = useState('10');
   const [observacao, setObservacao] = useState('');
+  const scrollViewRef = useRef(null);
+  const observacaoEmFoco = useRef(false);
+
+  useEffect(() => {
+    const subscription = Keyboard.addListener('keyboardDidShow', () => {
+      if (observacaoEmFoco.current) {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+      }
+    });
+
+    return () => subscription.remove();
+  }, []);
 
   useEffect(() => {
     if (reservaEmEdicao) {
@@ -175,6 +188,7 @@ export default function AgendarScreen({
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 80}
     >
       <ScrollView
+        ref={scrollViewRef}
         style={styles.container}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
@@ -292,10 +306,18 @@ export default function AgendarScreen({
 
         <Text style={styles.label}>Anotações do Time (Opcional):</Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, styles.inputObservacao]}
           placeholder="Ex: Levar coletes e bola society"
           value={observacao}
           onChangeText={setObservacao}
+          multiline
+          textAlignVertical="top"
+          onFocus={() => {
+            observacaoEmFoco.current = true;
+          }}
+          onBlur={() => {
+            observacaoEmFoco.current = false;
+          }}
         />
 
         <TouchableOpacity style={styles.btnConfirmar} onPress={handleConfirmar}>
@@ -355,6 +377,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 10,
   },
+  inputObservacao: { minHeight: 88, paddingTop: 10 },
   btnCalendario: {
     backgroundColor: '#FFF',
     borderWidth: 1,
